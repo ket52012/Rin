@@ -22,6 +22,7 @@ import { drawBlurhashToCanvas } from "../utils/blurhash";
 import { useColorMode } from "../utils/darkModeUtils";
 import { parseImageUrlMetadata } from "../utils/image-upload";
 import { useImageLoadState } from "../utils/use-image-load-state";
+import { iframeReferrerPolicy } from "./iframe-embed-policy";
 
 
 const countNewlinesBeforeNode = (text: string, offset: number) => {
@@ -428,7 +429,7 @@ export function Markdown({ content }: { content: string }) {
                 className="w-full rounded-xl border border-black/10 dark:border-white/10"
                 style={{ minHeight: "400px" }}
                 loading="lazy"
-                referrerPolicy="no-referrer"
+                referrerPolicy={iframeReferrerPolicy(src)}
                 sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
               />
             </div>
