@@ -33,6 +33,19 @@ function isQueueAlreadyPresentError(stderr: string) {
   return stderr.includes("already exists") || stderr.includes("already taken") || stderr.includes("[code: 11009]");
 }
 
+export type D1Database = {
+  name: string;
+  uuid: string;
+};
+
+export function findD1Database(databases: D1Database[], dbName: string) {
+  return databases.find((database) => database.name === dbName);
+}
+
+async function listD1Databases() {
+  return JSON.parse(await $`${bunExec} x wrangler d1 list --json`.quiet().text()) as D1Database[];
+}
+
 export function collectWorkerSecrets(source: Record<string, string | undefined> = process.env) {
   const secrets: Record<string, string> = {};
 
@@ -228,11 +241,17 @@ export async function runCloudflareDeploy(target: "all" | "server" | "client" = 
   );
 
   const { exitCode, stderr, stdout } = await $`${bunExec} x wrangler d1 create ${dbName}`.quiet().nothrow();
-  if (exitCode !== 0 && !stderr.toString().includes("already exists")) {
-    console.error(`Failed to create D1 "${dbName}"`);
-    console.error(stripIndent(stdout.toString()));
-    console.error(stripIndent(stderr.toString()));
-    process.exit(1);
+  // Creating a database that already exists can fail with the account D1 cap
+  // instead of "already exists". Keep going when the named database is listed.
+  let existingDatabase: D1Database | undefined;
+  if (exitCode !== 0) {
+    existingDatabase = findD1Database(await listD1Databases(), dbName);
+    if (!existingDatabase) {
+      console.error(`Failed to create D1 "${dbName}"`);
+      console.error(stripIndent(stdout.toString()));
+      console.error(stripIndent(stderr.toString()));
+      process.exit(1);
+    }
   }
 
   const queueCreate = await $`${bunExec} x wrangler queues create ${taskQueueName}`.quiet().nothrow();
@@ -243,9 +262,7 @@ export async function runCloudflareDeploy(target: "all" | "server" | "client" = 
     process.exit(1);
   }
 
-  const listJson = (JSON.parse(await $`${bunExec} x wrangler d1 list --json`.quiet().text()) as Array<{ name: string; uuid: string }>).find(
-    (item) => item.name === dbName,
-  );
+  const listJson = existingDatabase ?? findD1Database(await listD1Databases(), dbName);
   if (listJson) {
     await $`echo ${stripIndent(`
       [[d1_databases]]

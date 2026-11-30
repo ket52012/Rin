@@ -4,6 +4,7 @@ import {
   buildWranglerQueueConfig,
   buildWranglerTriggersConfig,
   collectWorkerSecrets,
+  findD1Database,
 } from "./deploy-cf";
 
 describe("collectWorkerSecrets", () => {
@@ -65,6 +66,25 @@ describe("buildWranglerQueueConfig", () => {
     const config = buildWranglerQueueConfig("rin-tasks", false);
     expect(config).toContain("[[queues.producers]]");
     expect(config).toContain("[[queues.consumers]]");
+  });
+});
+
+describe("findD1Database", () => {
+  const databases = [
+    { name: "rin", uuid: "ec4a5cc1-fec0-4b49-acca-524dc464ad52" },
+    { name: "other", uuid: "11111111-1111-1111-1111-111111111111" },
+  ];
+
+  it("reuses the named database when create fails because the account is at the D1 cap", () => {
+    expect(findD1Database(databases, "rin")).toEqual({
+      name: "rin",
+      uuid: "ec4a5cc1-fec0-4b49-acca-524dc464ad52",
+    });
+  });
+
+  it("does not match a missing database, so create failure stays fatal", () => {
+    expect(findD1Database(databases, "rin-preview")).toBeUndefined();
+    expect(findD1Database([], "rin")).toBeUndefined();
   });
 });
 
